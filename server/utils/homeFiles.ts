@@ -95,3 +95,30 @@ export function renameHomeFileInHome({ home, fileId, name }: RenameHomeFileInput
 
 	throw createError({ statusCode: 404, message: "File not found" });
 }
+
+/**
+ * Rebuilds a house-file list in the given id order. Unknown ids are ignored.
+ * Files that are not in `fileIds` (legacy records, or a file that landed while
+ * the client still had a stale list) keep their previous relative order at the
+ * end, so a reorder never drops an entry.
+ */
+export function reorderHomeFiles(files: readonly HomeFile[], fileIds: readonly string[]): HomeFile[] {
+	const byId = new Map(files.map((file) => [file.id, file]));
+	const used = new Set<string>();
+	const next: HomeFile[] = [];
+
+	for (const id of fileIds) {
+		const file = byId.get(id);
+		if (!file || used.has(id)) continue;
+
+		next.push(file);
+		used.add(id);
+	}
+
+	for (const file of files) {
+		if (used.has(file.id)) continue;
+		next.push(file);
+	}
+
+	return next;
+}

@@ -469,10 +469,10 @@ onBeforeUnmount(() => {
 						:key="file.id"
 						:title="file.name"
 						@click="downloadFile(file.id)"
-						class="group flex h-full items-center gap-4 rounded-2xl border border-[var(--app-border)] bg-white/60 p-3.5 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--app-primary)] hover:bg-[var(--app-primary)]/5 hover:shadow-[0_12px_30px_-16px_rgba(0,0,0,0.45)] dark:bg-white/3"
+						class="group flex h-full items-start gap-4 rounded-2xl border border-[var(--app-border)] bg-white/60 p-3.5 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--app-primary)] hover:bg-[var(--app-primary)]/5 hover:shadow-[0_12px_30px_-16px_rgba(0,0,0,0.45)] dark:bg-white/3"
 					>
 						<div
-							class="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl"
+							class="relative mt-0.5 grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl"
 							:class="showsThumbnail(file) ? 'bg-stone-100 dark:bg-stone-800' : getFileIconBg(file.type)"
 						>
 							<img
@@ -492,14 +492,14 @@ onBeforeUnmount(() => {
 						</div>
 
 						<div class="min-w-0 flex-1">
-							<p class="font-medium leading-snug line-clamp-2 break-words">{{ file.name }}</p>
+							<p class="font-medium leading-snug break-words">{{ file.name }}</p>
 							<p class="mt-1 text-xs font-medium uppercase tracking-[0.12em] app-muted">
 								<template v-if="fileExtensionLabel(file.name)">{{ fileExtensionLabel(file.name) }} · </template>{{ formatFileSize(file.size) }}
 							</p>
 						</div>
 
 						<span
-							class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-black/6 text-[var(--app-text)] transition-colors group-hover:bg-[var(--app-primary)] group-hover:text-white dark:bg-white/8"
+							class="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-black/6 text-[var(--app-text)] transition-colors group-hover:bg-[var(--app-primary)] group-hover:text-white dark:bg-white/8"
 							:aria-label="t('share.download')"
 						>
 							<UIcon name="i-lucide-download" class="h-4 w-4" />

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { FILE_NAME_DISPLAY_LIMIT, truncateFileName } from "../../app/utils/fileTypes";
 
 describe("truncateFileName", () => {
@@ -45,5 +46,24 @@ describe("truncateFileName", () => {
 		const result = truncateFileName("Hausordnung-Version-2.pdf", 12);
 
 		expect(result.length).toBeLessThanOrEqual(12);
+	});
+});
+
+describe("house file names stay in full", () => {
+	it("shows the complete Bezeichnung on the visitor/preview view, wrapping instead of clamping", () => {
+		const source = readFileSync("app/components/homes/HomeShareView.vue", "utf8");
+
+		expect(source).toContain("{{ file.name }}");
+		expect(source).toContain("break-words");
+		expect(source).not.toContain("truncateFileName");
+		expect(source).not.toContain("line-clamp-2");
+	});
+
+	it("shows the complete name on the house edit Dateien tab", () => {
+		const source = readFileSync("app/components/homes/HomeFiles.vue", "utf8");
+
+		expect(source).toContain("{{ file.name }}");
+		expect(source).toContain("break-words");
+		expect(source).not.toContain("truncateFileName");
 	});
 });
