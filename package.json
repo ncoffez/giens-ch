@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "@nuxt/ui": "^4.11.0",
-    "@nuxtjs/i18n": "^10.6.0",
+    "@nuxtjs/i18n": "^10.7.0",
     "@tiptap/core": "^3.30.3",
     "@tiptap/extension-drag-handle": "^3.30.3",
     "@tiptap/extension-highlight": "^3.30.3",
@@ -50,7 +50,7 @@
     "sharp": "^0.35.3",
     "typescript": "^6.0.3",
     "vue": "^3.5.41",
-    "vue-router": "^5.2.0"
+    "vue-router": "^5.5.3"
   },
   "overrides": {
     "punycode": "^2.3.1",
@@ -59,7 +59,7 @@
     "uuid": "^11.1.1"
   },
   "devDependencies": {
-    "@iconify-json/lucide": "^1.2.126",
+    "@iconify-json/lucide": "^1.2.160",
     "@nuxt/test-utils": "^4.1.0",
     "@playwright/test": "^1.62.1",
     "@vitest/coverage-v8": "^4.1.11",
