@@ -53,6 +53,31 @@ describe("admin user name sort", () => {
 		]);
 	});
 
+
+	it("falls back to email when displayName is empty, not the 'Kein Name' label", () => {
+		const mixed = [
+			{ displayName: "Kein Name", email: "label@example.com" },
+			{ displayName: "", email: "aaron@example.com" },
+			{ displayName: null, email: "mia@example.com" },
+		];
+		expect(sortAdminUsers(mixed, "name", "asc").map((user) => user.email)).toEqual([
+			"aaron@example.com",
+			"label@example.com",
+			"mia@example.com",
+		]);
+	});
+
+	it("sorts by the whole displayName (first name), not the last token (Nachname)", () => {
+		const names = [
+			{ displayName: "Zoe Becker", email: "zoe@example.com" },
+			{ displayName: "Anna Keller", email: "anna@example.com" },
+		];
+		expect(sortAdminUsers(names, "name", "asc").map((user) => user.email)).toEqual([
+			"anna@example.com",
+			"zoe@example.com",
+		]);
+	});
+
 	it("sorts active accounts before deactivated ones", () => {
 		const withStatus = [
 			{ displayName: "Zoe", email: "zoe@example.com", disabled: false },

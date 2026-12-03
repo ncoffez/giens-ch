@@ -247,34 +247,31 @@ const getItems = (row: AdminUser) => [
 		<div v-else-if="users && users.length > 0" class="-mx-3 overflow-hidden md:mx-0 md:rounded-[1.75rem] md:border md:border-[var(--app-border)] md:bg-white/70 md:dark:bg-white/[0.03]">
 			<UTable :data="sortedUsers" :columns="columns" :ui="{ td: 'py-3 px-4', th: 'py-3 px-4 text-sm font-bold uppercase tracking-wider text-stone-500' }">
 				<template #user-header>
-					<button
-						type="button"
-						class="inline-flex cursor-pointer items-center gap-1 uppercase tracking-wider hover:text-[var(--app-text)]"
-						@click="setUserSort('name')"
-					>
-						Name
-						<UIcon v-if="sortKey === 'name'" :name="sortDirection === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="w-3.5 h-3.5" />
-					</button>
+					<AdminUserSortHeader
+						label="Name"
+						sort-key="name"
+						:active-key="sortKey"
+						:direction="sortDirection"
+						@sort="setUserSort"
+					/>
 				</template>
 				<template #roles-header>
-					<button
-						type="button"
-						class="inline-flex cursor-pointer items-center gap-1 uppercase tracking-wider hover:text-[var(--app-text)]"
-						@click="setUserSort('role')"
-					>
-						Rollen
-						<UIcon v-if="sortKey === 'role'" :name="sortDirection === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="w-3.5 h-3.5" />
-					</button>
+					<AdminUserSortHeader
+						label="Rollen"
+						sort-key="role"
+						:active-key="sortKey"
+						:direction="sortDirection"
+						@sort="setUserSort"
+					/>
 				</template>
 				<template #status-header>
-					<button
-						type="button"
-						class="inline-flex cursor-pointer items-center gap-1 uppercase tracking-wider hover:text-[var(--app-text)]"
-						@click="setUserSort('status')"
-					>
-						Status
-						<UIcon v-if="sortKey === 'status'" :name="sortDirection === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" class="w-3.5 h-3.5" />
-					</button>
+					<AdminUserSortHeader
+						label="Status"
+						sort-key="status"
+						:active-key="sortKey"
+						:direction="sortDirection"
+						@sort="setUserSort"
+					/>
 				</template>
 				<template #user-cell="{ row }">
 					<div class="flex items-center gap-4">
