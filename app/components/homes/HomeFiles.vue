@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Home, HomeFile } from "~/types";
-import { canPreviewFile, getFileIcon, getFileIconColor, truncateFileName } from "~/utils/fileTypes";
+import { canPreviewFile, getFileIcon, getFileIconColor } from "~/utils/fileTypes";
+import { isSameOrder, movePhoto as moveItem } from "~/utils/photoOrder";
 import { openAfterAsyncNavigation } from "~/utils/openSignedFile";
 import FilePreviewModal from "~/components/documents/FilePreviewModal.vue";
 import {
@@ -31,6 +32,101 @@ const visibleFiles = computed(() => isPrivate.value ? (props.home.privateFiles |
 const targetPrivacy = computed<"shared" | "private">(() => isPrivate.value ? "shared" : "private");
 const dragOverZone = ref(false);
 const movingFileId = ref<string | null>(null);
+const draggedIndex = ref<number | null>(null);
+const dragOverIndex = ref<number | null>(null);
+
+/* -------------------------------- Ordering -------------------------------- */
+
+// Local copy so a reorder only moves existing rows: no refetch and no scroll jump.
+// The server is updated in the background; incoming props are ignored while a
+// save is in flight, otherwise a parent refresh would revert the drag.
+const orderedFiles = ref<HomeFile[]>([...visibleFiles.value]);
+const fileIds = (files: readonly HomeFile[]) => files.map((file) => file.id);
+
+type OrderStatus = "idle" | "saving" | "saved";
+const orderStatus = ref<OrderStatus>("idle");
+
+const SAVE_DEBOUNCE_MS = 700;
+const SAVED_BADGE_MS = 2000;
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+let savedBadgeTimer: ReturnType<typeof setTimeout> | null = null;
+let confirmedIds = fileIds(orderedFiles.value);
+
+const hasUnsavedOrder = () => saveTimer !== null || orderStatus.value === "saving";
+
+watch(visibleFiles, (files) => {
+	if (hasUnsavedOrder()) return;
+
+	const next = [...files];
+	if (isSameOrder(fileIds(next), fileIds(orderedFiles.value))) return;
+
+	orderedFiles.value = next;
+	confirmedIds = fileIds(next);
+}, { deep: true });
+
+const flushOrder = async () => {
+	saveTimer = null;
+	const nextIds = fileIds(orderedFiles.value);
+
+	if (isSameOrder(nextIds, confirmedIds)) {
+		orderStatus.value = "idle";
+		return;
+	}
+
+	const rollbackTo = [...orderedFiles.value];
+
+	try {
+		orderStatus.value = "saving";
+		await $fetch(`/api/homes/${props.home.id}/files/reorder`, {
+			method: "POST",
+			headers: { Authorization: `Bearer ${await getFreshToken()}` },
+			body: {
+				fileIds: nextIds,
+				private: isPrivate.value,
+			},
+		});
+
+		confirmedIds = nextIds;
+		orderStatus.value = "saved";
+
+		if (savedBadgeTimer) clearTimeout(savedBadgeTimer);
+		savedBadgeTimer = setTimeout(() => {
+			if (orderStatus.value === "saved") orderStatus.value = "idle";
+		}, SAVED_BADGE_MS);
+	} catch (e: unknown) {
+		orderedFiles.value = rollbackTo;
+		orderStatus.value = "idle";
+		toast.add({ title: t("homes.files.toasts.orderFailed"), description: getFetchError(e), color: "error" });
+	}
+};
+
+/** Sends a pending reorder now, so uploads, moves and deletes never race with it. */
+const flushPendingOrder = async () => {
+	if (!saveTimer) return;
+
+	clearTimeout(saveTimer);
+	await flushOrder();
+};
+
+const applyOrder = (nextFiles: HomeFile[]) => {
+	if (isSameOrder(fileIds(nextFiles), fileIds(orderedFiles.value))) return;
+
+	orderedFiles.value = nextFiles;
+
+	if (saveTimer) clearTimeout(saveTimer);
+	saveTimer = setTimeout(() => { void flushOrder(); }, SAVE_DEBOUNCE_MS);
+};
+
+const moveFileTo = (from: number, to: number) => applyOrder(moveItem(orderedFiles.value, from, to));
+
+onBeforeUnmount(() => {
+	if (savedBadgeTimer) clearTimeout(savedBadgeTimer);
+	if (!saveTimer) return;
+
+	clearTimeout(saveTimer);
+	void flushOrder();
+});
 
 const uploading = ref(false);
 const uploadProgress = ref(0);
@@ -57,6 +153,8 @@ const uploadFileList = async (fileArray: File[]) => {
 		return;
 	}
 	if (!fileArray.length) return;
+
+	await flushPendingOrder();
 
 	uploading.value = true;
 	uploadTotal.value = fileArray.length;
@@ -146,6 +244,8 @@ const uploadFiles = async (event: Event) => {
 const moveFile = async (file: HomeFile, nextVisibility: "shared" | "private") => {
 	if ((file.visibility || "shared") === nextVisibility) return;
 
+	await flushPendingOrder();
+
 	try {
 		movingFileId.value = file.id;
 		await $fetch(`/api/homes/${props.home.id}/files/move`, {
@@ -172,7 +272,8 @@ const moveFile = async (file: HomeFile, nextVisibility: "shared" | "private") =>
 	}
 };
 
-const handleDragStart = (event: DragEvent, file: HomeFile) => {
+const handleDragStart = (event: DragEvent, file: HomeFile, index: number) => {
+	draggedIndex.value = index;
 	if (!event.dataTransfer) return;
 	event.dataTransfer.effectAllowed = "move";
 	event.dataTransfer.setData("application/x-home-file", JSON.stringify({
@@ -181,8 +282,28 @@ const handleDragStart = (event: DragEvent, file: HomeFile) => {
 	}));
 };
 
+const handleDragOver = (index: number) => {
+	if (draggedIndex.value === null) return;
+	dragOverIndex.value = index;
+};
+
+const handleReorderDrop = (index: number) => {
+	const from = draggedIndex.value;
+	draggedIndex.value = null;
+	dragOverIndex.value = null;
+
+	if (from === null || from === index) return;
+	moveFileTo(from, index);
+};
+
+const handleDragEnd = () => {
+	draggedIndex.value = null;
+	dragOverIndex.value = null;
+};
+
 const handleDrop = async (event: DragEvent) => {
 	dragOverZone.value = false;
+	handleDragEnd();
 
 	const droppedFiles = event.dataTransfer?.files;
 	if (droppedFiles && droppedFiles.length > 0) {
@@ -210,6 +331,8 @@ const handleDrop = async (event: DragEvent) => {
 
 const deleteFile = async (file: HomeFile) => {
 	if (!confirm(t("homes.files.confirmDelete", { name: file.name }))) return;
+
+	await flushPendingOrder();
 
 	try {
 		await $fetch(`/api/homes/${props.home.id}/files/delete`, {
@@ -267,6 +390,8 @@ const openRename = (file: HomeFile) => {
 const submitRename = async () => {
 	const file = renameTarget.value;
 	if (!file || !canSubmitRename.value) return;
+
+	await flushPendingOrder();
 
 	try {
 		isRenaming.value = true;
@@ -354,32 +479,76 @@ const closePreview = () => {
 		</label>
 
 		<!-- File list -->
-		<div v-if="visibleFiles.length" class="space-y-3">
+		<div v-if="orderedFiles.length" class="space-y-3">
+			<div class="flex items-center gap-2 text-sm text-stone-500">
+				<UIcon name="i-lucide-move" class="w-4 h-4 shrink-0" />
+				<span>{{ t("homes.files.reorderHint") }}</span>
+				<span
+					v-if="orderStatus !== 'idle'"
+					class="inline-flex items-center gap-1.5 transition-opacity"
+					:class="orderStatus === 'saved' ? 'text-emerald-600 dark:text-emerald-400' : ''"
+				>
+					<UIcon
+						:name="orderStatus === 'saving' ? 'i-lucide-loader-circle' : 'i-lucide-check'"
+						class="w-4 h-4"
+						:class="orderStatus === 'saving' ? 'animate-spin' : ''"
+					/>
+					{{ orderStatus === "saving" ? t("homes.files.orderSaving") : t("homes.files.toasts.orderSaved") }}
+				</span>
+			</div>
 			<div
-				v-for="file in visibleFiles"
+				v-for="(file, index) in orderedFiles"
 				:key="file.id"
 				draggable="true"
-				@dragstart="handleDragStart($event, file)"
-				class="flex items-center gap-4 p-4 bg-white dark:bg-stone-800 rounded-xl border border-stone-100 dark:border-stone-700 group"
+				class="flex items-start gap-4 p-4 bg-white dark:bg-stone-800 rounded-xl border border-stone-100 dark:border-stone-700 group transition-all"
+				:class="{
+					'opacity-40': draggedIndex === index,
+					'ring-2 ring-primary ring-offset-2 dark:ring-offset-stone-900': dragOverIndex === index && draggedIndex !== index,
+				}"
+				@dragstart="handleDragStart($event, file, index)"
+				@dragover.prevent="handleDragOver(index)"
+				@drop.prevent="handleReorderDrop(index)"
+				@dragend="handleDragEnd"
 			>
-				<div class="p-2 bg-stone-50 dark:bg-stone-700 rounded-lg">
+				<div class="flex shrink-0 flex-col gap-1">
+					<UButton
+						color="neutral"
+						variant="ghost"
+						size="xs"
+						icon="i-lucide-chevron-up"
+						:disabled="index === 0"
+						:title="t('homes.files.moveEarlier')"
+						:aria-label="t('homes.files.moveEarlier')"
+						@click="moveFileTo(index, index - 1)"
+					/>
+					<UButton
+						color="neutral"
+						variant="ghost"
+						size="xs"
+						icon="i-lucide-chevron-down"
+						:disabled="index === orderedFiles.length - 1"
+						:title="t('homes.files.moveLater')"
+						:aria-label="t('homes.files.moveLater')"
+						@click="moveFileTo(index, index + 1)"
+					/>
+				</div>
+				<div class="p-2 bg-stone-50 dark:bg-stone-700 rounded-lg shrink-0">
 					<UIcon :name="getFileIcon(file.type)" class="w-6 h-6" :class="getFileIconColor(file.type)" />
 				</div>
 				<button
 					v-if="canPreview(file)"
 					class="flex-1 min-w-0 text-left"
-					:title="file.name"
 					@click="openPreview(file)"
 				>
-					<p class="font-medium truncate hover:text-primary transition-colors">{{ truncateFileName(file.name) }}</p>
+					<p class="font-medium leading-snug break-words hover:text-primary transition-colors">{{ file.name }}</p>
 					<p class="text-sm text-stone-500">{{ formatFileSize(file.size) }}</p>
 				</button>
-				<div v-else class="flex-1 min-w-0" :title="file.name">
-					<p class="font-medium truncate">{{ truncateFileName(file.name) }}</p>
+				<div v-else class="flex-1 min-w-0">
+					<p class="font-medium leading-snug break-words">{{ file.name }}</p>
 					<p class="text-sm text-stone-500">{{ formatFileSize(file.size) }}</p>
 				</div>
 				<!-- Always visible on touch devices, revealed on hover from md upwards. -->
-				<div class="flex items-center gap-1 sm:gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity">
+				<div class="flex shrink-0 items-center gap-1 sm:gap-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100 transition-opacity">
 					<UButton
 						v-if="canPreview(file)"
 						variant="ghost"

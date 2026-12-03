@@ -241,6 +241,10 @@
       "multiUpload": "Mehrere Dateien möglich",
       "privateHint": "Nur für Eigentümer und Administratoren sichtbar",
       "dragHint": "Dateien können auch per Drag-and-drop nach {target} verschoben werden.",
+      "reorderHint": "Reihenfolge per Drag-and-drop oder mit den Pfeilen anpassen.",
+      "moveEarlier": "Nach oben verschieben",
+      "moveLater": "Nach unten verschieben",
+      "orderSaving": "wird gespeichert",
       "destinations": {
         "shared": "öffentlich",
         "private": "privat"
@@ -278,7 +282,9 @@
         "renamed": "Datei umbenannt",
         "renameFailed": "Datei konnte nicht umbenannt werden",
         "previewFailed": "Vorschau konnte nicht geladen werden",
-        "downloadFailed": "Download konnte nicht gestartet werden"
+        "downloadFailed": "Download konnte nicht gestartet werden",
+        "orderSaved": "Reihenfolge gespeichert",
+        "orderFailed": "Reihenfolge konnte nicht gespeichert werden"
       }
     },
     "contactCard": {
