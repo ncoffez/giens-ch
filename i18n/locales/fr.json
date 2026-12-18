@@ -797,14 +797,17 @@
   },
 	"search": {
 		"title": "Rechercher",
-		"subtitle": "Accédez directement aux pages, titres et documents auxquels vous avez accès.",
-		"placeholder": "Rechercher des pages, contenus et documents...",
+		"subtitle": "Accédez directement aux pages, titres, liens et documents auxquels vous avez accès.",
+		"placeholder": "Rechercher des pages, liens, contenus et documents...",
 		"searching": "Recherche en cours...",
 		"noResults": "Aucun résultat trouvé.",
+		"openExternal": "Ouvrir {label} dans un nouvel onglet",
+		"openLink": "Ouvrir {label}",
 		"sections": {
       "recommendations": "Recommandé",
       "pages": "Accès rapide",
       "headings": "Titres",
+      "links": "Liens",
       "information": "Informations",
       "documents": "Documents"
     },

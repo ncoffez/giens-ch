@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { SearchResult } from "../../utils/search";
+import { isExternalSearchTarget, searchLinkTarget, searchResultAriaKey, type SearchResult } from "../../utils/search";
 import { ADMIN_SHELL_KEYS } from "#shared/sitePermissions";
 import { buildMobileMenuSections, type MobileMenuFlags } from "../../utils/navigation";
 import { sanitizeRedirectPath } from "../../utils/redirect";
@@ -63,6 +63,9 @@ const resultGroups = computed<ResultGroup[]>(() => {
 	const pages = results.filter((result) => result.type === "page").slice(0, 6);
 	if (pages.length > 0) groups.push({ id: "pages", label: t("search.sections.pages"), items: pages });
 
+	const links = results.filter((result) => result.type === "link").slice(0, 6);
+	if (links.length > 0) groups.push({ id: "links", label: t("search.sections.links"), items: links });
+
 	const headings = results.filter((result) => result.type === "heading").slice(0, 5);
 	if (headings.length > 0) groups.push({ id: "headings", label: t("search.sections.headings"), items: headings });
 
@@ -83,6 +86,11 @@ const isSearchBusy = computed(() => isSearching.value || isLoading.value);
 function handleNavigate(result?: MenuSearchResult) {
 	if (result) recordSelection(result);
 	closeMenu();
+}
+
+function resultAriaLabel(item: MenuSearchResult) {
+	const ariaKey = searchResultAriaKey(item.to);
+	return ariaKey ? t(ariaKey, { label: item.label }) : undefined;
 }
 
 function handleOpen(isOpen: boolean) {
@@ -156,7 +164,11 @@ watch(query, (value, _, onCleanup) => {
 							<NuxtLink
 								v-for="item in group.items"
 								:key="item.id"
-								:to="localePath(item.to)"
+								:to="isExternalSearchTarget(item.to) ? item.to : localePath(item.to)"
+								:target="searchLinkTarget(item.to)"
+								:rel="isExternalSearchTarget(item.to) ? 'noopener noreferrer' : undefined"
+								:external="isExternalSearchTarget(item.to)"
+								:aria-label="resultAriaLabel(item)"
 								class="mobile-menu-row flex min-h-[2.75rem] items-center gap-3 rounded-xl px-3 py-1.5 text-[var(--app-text)] transition-colors active:bg-[color:var(--app-primary)]/10"
 								@click="handleNavigate(item)"
 							>

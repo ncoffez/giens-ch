@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
 	buildSearchTarget,
+	isExternalSearchTarget,
 	normalizeText,
+	savedLinkIcon,
 	searchCollections,
+	searchLinkTarget,
+	searchResultAriaKey,
 	type SearchDocument,
 	type SearchFeature,
 	type SearchHeading,
+	type SearchLink,
 	type SearchPage,
 	type SearchTimeline,
 } from "~/utils/search";
@@ -111,12 +116,34 @@ const timeline: SearchTimeline[] = [
 	},
 ];
 
-const search = (query: string, canAccessDocuments = true) => searchCollections({
+const links: SearchLink[] = [
+	{
+		id: "link-travel-links-0",
+		title: "Notfallnummern",
+		description: "Polizei, Feuerwehr und Ärztedienst",
+		url: "https://example.com/notfall",
+		context: "Nützliche Links · Polizei, Feuerwehr und Ärztedienst",
+		usageKey: "link:travel-links:https://example.com/notfall",
+		keywords: ["Numéros d'urgence", "Police et pompiers", "Liens utiles", "Nützliche Links"],
+	},
+	{
+		id: "link-travel-links-1",
+		title: "Notruf",
+		description: "Direkt anrufen",
+		url: "tel:+33494000000",
+		context: "Nützliche Links · Direkt anrufen",
+		usageKey: "link:travel-links:tel:+33494000000",
+		keywords: ["Appel d'urgence"],
+	},
+];
+
+const search = (query: string, canAccessDocuments = true, extraLinks: SearchLink[] = links) => searchCollections({
 	pages,
 	headings,
 	features,
 	timeline,
 	documents,
+	links: extraLinks,
 	query,
 	locale: "de",
 	canAccessDocuments,
@@ -166,6 +193,41 @@ describe("search utilities", () => {
 		const results = search("budget", false);
 
 		expect(results.some((result) => result.type === "document")).toBe(false);
+	});
+
+	it("finds saved links by German title, French title, and description", () => {
+		const german = search("notfallnummern", false);
+		const french = search("numeros d'urgence", false);
+		const description = search("feuerwehr", false);
+
+		expect(german[0]).toMatchObject({
+			type: "link",
+			label: "Notfallnummern",
+			to: "https://example.com/notfall",
+			icon: "i-lucide-arrow-up-right",
+		});
+		expect(french.some((result) => result.type === "link" && result.label === "Notfallnummern")).toBe(true);
+		expect(description.some((result) => result.type === "link" && result.to === "https://example.com/notfall")).toBe(true);
+	});
+
+	it("keeps saved links available without document permission", () => {
+		const results = search("notruf", false);
+
+		expect(results.some((result) => result.type === "link" && result.to === "tel:+33494000000")).toBe(true);
+		expect(results.some((result) => result.type === "document")).toBe(false);
+	});
+
+	it("describes how a saved link opens", () => {
+		expect(isExternalSearchTarget("https://example.com/notfall")).toBe(true);
+		expect(isExternalSearchTarget("/entdecken#links")).toBe(false);
+		expect(searchLinkTarget("https://example.com/notfall")).toBe("_blank");
+		expect(searchLinkTarget("tel:+33494000000")).toBeUndefined();
+		expect(searchResultAriaKey("https://example.com/notfall")).toBe("search.openExternal");
+		expect(searchResultAriaKey("mailto:info@example.com")).toBe("search.openLink");
+		expect(searchResultAriaKey("/entdecken")).toBeNull();
+		expect(savedLinkIcon("tel:+33494")).toBe("i-lucide-phone");
+		expect(savedLinkIcon("mailto:info@example.com")).toBe("i-lucide-mail");
+		expect(savedLinkIcon("/entdecken#links")).toBe("i-lucide-link");
 	});
 
 	it("keeps heading matches available beyond the first 24 mixed results", () => {
