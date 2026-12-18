@@ -4,7 +4,7 @@ export interface SearchResult {
 	context?: string;
 	to: string;
 	icon?: string;
-	type: "page" | "heading" | "feature" | "timeline" | "document";
+	type: "page" | "heading" | "feature" | "timeline" | "document" | "link";
 	usageKey: string;
 	keywords?: string[];
 	score?: number;
@@ -54,16 +54,47 @@ export interface SearchDocument {
 	keywords?: string[];
 }
 
+export interface SearchLink {
+	id: string;
+	title: string;
+	description?: string;
+	url: string;
+	context?: string;
+	usageKey: string;
+	keywords?: string[];
+}
+
 export interface SearchCollections {
 	pages: SearchPage[];
 	headings: SearchHeading[];
 	features: SearchFeature[];
 	timeline: SearchTimeline[];
 	documents: SearchDocument[];
+	links?: SearchLink[];
 	query: string;
 	locale: string;
 	canAccessDocuments: boolean;
 	getUsageCount: (usageKey: string) => number;
+}
+
+export function isExternalSearchTarget(to: string): boolean {
+	return /^(?:https?:|mailto:|tel:)/i.test(to.trim());
+}
+
+export function searchLinkTarget(to: string): "_blank" | undefined {
+	return /^https?:/i.test(to.trim()) ? "_blank" : undefined;
+}
+
+export function searchResultAriaKey(to: string): "search.openExternal" | "search.openLink" | null {
+	if (!isExternalSearchTarget(to)) return null;
+	return searchLinkTarget(to) ? "search.openExternal" : "search.openLink";
+}
+
+export function savedLinkIcon(url: string): string {
+	if (/^tel:/i.test(url)) return "i-lucide-phone";
+	if (/^mailto:/i.test(url)) return "i-lucide-mail";
+	if (isExternalSearchTarget(url)) return "i-lucide-arrow-up-right";
+	return "i-lucide-link";
 }
 
 export function buildSearchTarget(pagePath: string, id: string): string {
@@ -137,6 +168,7 @@ export function searchCollections({
 	features,
 	timeline,
 	documents,
+	links = [],
 	query,
 	locale,
 	canAccessDocuments,
@@ -198,6 +230,27 @@ export function searchCollections({
 				type: "timeline",
 				usageKey: `timeline:${entry.id}`,
 				score: 50 + scoreText(query, [entry.title, entry.description, entry.date]),
+			});
+		}
+	}
+
+	for (const link of links) {
+		const values = [
+			link.title,
+			link.description || "",
+			link.url,
+			...(link.keywords || []),
+		];
+		if (matchesSearchTerms(query, values)) {
+			results.push({
+				id: link.id,
+				label: link.title,
+				context: (link.context || link.description || "").substring(0, 100),
+				to: link.url,
+				icon: savedLinkIcon(link.url),
+				type: "link",
+				usageKey: link.usageKey,
+				score: 120 + scoreText(query, [link.title, link.description || "", ...(link.keywords || [])]),
 			});
 		}
 	}

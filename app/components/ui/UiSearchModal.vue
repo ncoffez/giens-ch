@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import type { CommandPaletteItem } from "@nuxt/ui";
+import { isExternalSearchTarget, searchLinkTarget, searchResultAriaKey } from "../../utils/search";
 import { sanitizeRedirectPath } from "../../utils/redirect";
 
 const { open, closeSearch } = useSearchModal();
@@ -24,7 +25,7 @@ type SearchResultItem = {
 	context?: string;
 	to: string;
 	icon?: string;
-	type: "page" | "heading" | "feature" | "timeline" | "document";
+	type: "page" | "heading" | "feature" | "timeline" | "document" | "link";
 	usageKey: string;
 };
 
@@ -259,6 +260,27 @@ const featureItems = computed<SearchPaletteItem[]>(() => {
 		}));
 });
 
+const linkItems = computed<SearchPaletteItem[]>(() => {
+	return searchResults.value
+		.filter((result) => result.type === "link")
+		.slice(0, 6)
+		.map((result) => {
+			const external = isExternalSearchTarget(result.to);
+			const ariaKey = searchResultAriaKey(result.to);
+			return {
+				label: result.label,
+				icon: result.icon,
+				to: external ? result.to : localePath(result.to),
+				target: searchLinkTarget(result.to),
+				rel: external ? "noopener noreferrer" : undefined,
+				external,
+				suffix: result.context,
+				"aria-label": ariaKey ? t(ariaKey, { label: result.label }) : undefined,
+				searchResult: result,
+			};
+		});
+});
+
 const documentItems = computed<SearchPaletteItem[]>(() => {
 	if (!canAccessDocuments.value) return [];
 
@@ -310,6 +332,15 @@ const groups = computed(() => {
 			id: "matched-pages",
 			label: t("search.sections.pages"),
 			items: pageItems.value,
+			ignoreFilter: true,
+		});
+	}
+
+	if (searchQuery.value.trim() && linkItems.value.length > 0) {
+		result.push({
+			id: "links",
+			label: t("search.sections.links"),
+			items: linkItems.value,
 			ignoreFilter: true,
 		});
 	}

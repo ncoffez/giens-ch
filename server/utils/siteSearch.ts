@@ -1,6 +1,15 @@
 import { db } from "../useFirebaseAdmin";
-import type { SearchDocument, SearchFeature, SearchHeading, SearchPage, SearchResult, SearchTimeline } from "../../app/utils/search";
+import type {
+	SearchDocument,
+	SearchFeature,
+	SearchHeading,
+	SearchLink,
+	SearchPage,
+	SearchResult,
+	SearchTimeline,
+} from "../../app/utils/search";
 import { searchCollections } from "../../app/utils/search";
+import { buildSavedLinkResults, readStoredContentLocale, type SavedLinkCopy } from "../../app/utils/searchLinks";
 import { formatMemoriamPeriod, memoriamBioForLocale } from "../../app/utils/memoriam";
 import { getHomesForUser } from "./homes";
 import { buildDocumentProcessingId } from "./documentProcessing";
@@ -83,6 +92,25 @@ const SEARCH_CONTENT_CONFIG: ContentDocumentEntry[] = [
 	{ id: "travel-ausfluege", kind: "heading", page: "Entdecken", pagePath: "/entdecken#ausfluege" },
 	{ id: "index-features", kind: "feature" },
 	{ id: "index-timeline", kind: "timeline", prefix: "timeline" },
+];
+
+const SAVED_LINK_SOURCES: Array<{
+	id: string;
+	copy: Record<"de" | "fr", SavedLinkCopy>;
+}> = [
+	{
+		id: "travel-links",
+		copy: {
+			de: {
+				sectionLabel: "Nützliche Links",
+				keywords: ["nützliche links", "weiterführende informationen"],
+			},
+			fr: {
+				sectionLabel: "Liens utiles",
+				keywords: ["liens utiles", "pour aller plus loin"],
+			},
+		},
+	},
 ];
 
 const PAGE_TEXT = {
@@ -543,6 +571,26 @@ async function loadSearchDocuments(locale: string, claims: SearchClaims | null):
 	return [...ownerDocuments, ...globalDocuments];
 }
 
+async function loadSavedSearchLinks(locale: string): Promise<SearchLink[]> {
+	const localeKey = getLocaleKey(locale);
+	const links: SearchLink[] = [];
+
+	for (const source of SAVED_LINK_SOURCES) {
+		const snapshot = await db.collection("content").doc(source.id).get();
+		if (!snapshot.exists) continue;
+
+		links.push(...buildSavedLinkResults({
+			sourceId: source.id,
+			germanRaw: readStoredContentLocale(snapshot.data(), "de"),
+			frenchRaw: readStoredContentLocale(snapshot.data(), "fr"),
+			locale: localeKey,
+			copy: source.copy,
+		}));
+	}
+
+	return links;
+}
+
 async function loadMemoriamSearchHeadings(locale: string, claims: SearchClaims | null): Promise<SearchHeading[]> {
 	const permissionConfig = await loadPermissionConfig();
 	if (!canPerform(permissionConfig, claims, "memoriam.view")) return [];
@@ -569,10 +617,11 @@ export async function buildUnifiedSearchResults(query: string, options: SearchCa
 	const trimmedQuery = query.trim();
 	if (!trimmedQuery) return [];
 
-	const [{ headings, features, timeline }, documents, memoriamHeadings] = await Promise.all([
+	const [{ headings, features, timeline }, documents, memoriamHeadings, links] = await Promise.all([
 		loadContentSearchIndex(options.locale),
 		loadSearchDocuments(options.locale, options.claims),
 		loadMemoriamSearchHeadings(options.locale, options.claims),
+		loadSavedSearchLinks(options.locale),
 	]);
 
 	const permissionConfig = await loadPermissionConfig();
@@ -582,6 +631,7 @@ export async function buildUnifiedSearchResults(query: string, options: SearchCa
 		features,
 		timeline,
 		documents,
+		links,
 		query: trimmedQuery,
 		locale: options.locale,
 		canAccessDocuments: canAccessDocuments(permissionConfig, [], options.claims),

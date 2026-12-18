@@ -797,14 +797,17 @@
   },
 	"search": {
 		"title": "Suchen",
-		"subtitle": "Springen Sie direkt zu Seiten, Überschriften und Dokumenten, auf die Sie Zugriff haben.",
-		"placeholder": "Seiten, Inhalte und Dokumente durchsuchen...",
+		"subtitle": "Springen Sie direkt zu Seiten, Überschriften, Links und Dokumenten, auf die Sie Zugriff haben.",
+		"placeholder": "Seiten, Links, Inhalte und Dokumente durchsuchen...",
 		"searching": "Suche läuft...",
 		"noResults": "Keine Treffer gefunden.",
+		"openExternal": "{label} in einem neuen Tab öffnen",
+		"openLink": "{label} öffnen",
 		"sections": {
       "recommendations": "Empfohlen",
       "pages": "Schnellzugriff",
       "headings": "Überschriften",
+      "links": "Links",
       "information": "Informationen",
       "documents": "Dokumente"
     },
