@@ -28,7 +28,7 @@
     "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
-    "@nuxt/ui": "^4.13.2",
+    "@nuxt/ui": "^4.13.3",
     "@nuxtjs/i18n": "^10.8.0",
     "@tiptap/core": "^3.35.2",
     "@tiptap/extension-drag-handle": "^3.35.2",
@@ -43,14 +43,14 @@
     "@vueuse/core": "^14.4.0",
     "@vueuse/nuxt": "^14.4.0",
     "firebase": "^12.18.0",
-    "firebase-admin": "^14.6.0",
-    "firebase-functions": "^7.3.2",
+    "firebase-admin": "^14.7.0",
+    "firebase-functions": "^7.4.1",
     "nuxt": "^4.7.1",
     "punycode": "^2.3.1",
     "sharp": "^0.35.6",
     "typescript": "^6.0.3",
-    "vue": "^3.5.47",
-    "vue-router": "^5.2.0"
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.5"
   },
   "overrides": {
     "punycode": "^2.3.1",
@@ -59,14 +59,14 @@
     "uuid": "^11.1.1"
   },
   "devDependencies": {
-    "@iconify-json/lucide": "^1.2.165",
+    "@iconify-json/lucide": "^1.2.168",
     "@nuxt/test-utils": "^4.5.0",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@vitest/coverage-v8": "^4.1.11",
     "@vue/test-utils": "^2.4.11",
     "happy-dom": "^20.11.6",
     "playwright-core": "^1.62.1",
     "vitest": "^4.1.11",
-    "vue-tsc": "^3.4.1"
+    "vue-tsc": "^3.4.3"
   }
 }
